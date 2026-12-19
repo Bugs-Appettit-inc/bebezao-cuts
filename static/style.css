@@ -560,3 +560,14 @@ header,header h1,header .brand-logo{transition:none}
   button{min-height:44px}
   input[type=range]{height:36px}
 }
+
+/* Importar do YouTube (abas Áudio/Mídia): cartão igual aos outros,
+   campo + botão empilhando no celular sem quebrar o layout. */
+.ytCard{background:var(--card);border-radius:var(--squircle);corner-shape:squircle;
+  box-shadow:0 1px 2px rgba(0,0,0,.04);padding:15px 18px}
+.ytCard>label{font-weight:600;margin-bottom:10px}
+.ytRow{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+.ytRow input[type=url]{flex:1 1 220px;min-width:0;padding:12px 14px}
+.ytRow button{flex:0 0 auto;background:var(--accent);color:#fff}
+.ytRow button:disabled{opacity:.5}
+.ytCard .result:empty{display:none}

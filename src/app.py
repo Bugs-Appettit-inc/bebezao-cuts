@@ -28,6 +28,8 @@ from .utils import (BASE_DIR, OUTPUT_DIR, PRESETS_DIR, TEMP_DIR,
                     USER_FONTS_DIR, find_tool, new_job_id, probe_duration,
                     safe_filename, tools_status)
 from .whisper_client import transcribe, whisper_available
+from .youtube_import import (YoutubeImportError, download_youtube,
+                             validate_youtube_url, youtube_available)
 
 app = FastAPI(title="Bebezão Cuts (local)")
 
@@ -41,6 +43,10 @@ STATE: dict = {
     "style": dict(DEFAULT_STYLE),
     "status": "idle", "progress": 0, "logs": [], "output": None, "error": None,
     "batch": [], "batch_status": "idle", "batch_id": None, "batch_error": None,
+    # Importação do YouTube (thread própria; um download por vez).
+    "youtube": {"status": "idle", "kind": None, "progress": None,
+                "message": "", "title": None, "name": None, "error": None,
+                "duration": None, "media": []},
 }
 STATIC_DIR = BASE_DIR / "static"
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -83,6 +89,8 @@ def status():
         "bpm": STATE["bpm"], "beats": STATE["beats"][:200],
         "beat_engine": STATE["beat_engine"],
         "has_mix": bool(STATE["mix"]), "has_vocal": bool(STATE["vocal"]),
+        "mix_name": Path(STATE["mix"]).name if STATE["mix"] else None,
+        "youtube": STATE["youtube"],
         "media": [Path(m).name for m in STATE["media"]],
         "subtitles_count": len(STATE["subtitles"]),
         "transcription_source": STATE["transcription_source"],
@@ -131,6 +139,133 @@ async def upload(kind: str = Form(...), file: UploadFile = File(...)):
         STATE["overlay_image"] = str(dst)
     log(f"Upload {kind}: {name} ({len(data) // 1024} KB)")
     return {"ok": True, "kind": kind, "name": name, "path": str(dst)}
+
+
+# --- Importar do YouTube por URL -------------------------------------
+# Áudio vira o mix; vídeo vira mídia de fundo (MP4 até 720p). Roda em
+# thread p/ não travar a UI; a GUI consulta /api/youtube/status.
+_YT_LOCK = threading.Lock()
+
+
+def _run_youtube_import(kind: str, url: str, job_id: str) -> None:
+    yt = STATE["youtube"]
+
+    def on_progress(pct, message):
+        yt["progress"] = pct
+        yt["message"] = message
+
+    try:
+        result = download_youtube(kind, url, TEMP_DIR, job_id,
+                                  on_progress=on_progress)
+        if kind == "audio":
+            STATE["mix"] = result["path"]
+            # Áudio novo = análise antiga não vale mais: zera beats e
+            # trecho p/ duração inteira (o próximo passo é Analisar).
+            STATE["beats"], STATE["bpm"], STATE["beat_engine"] = [], 0.0, None
+            STATE["duration"] = probe_duration(result["path"]) or \
+                float(result.get("duration") or 0.0)
+            STATE["snippet_start"] = 0.0
+            STATE["snippet_end"] = STATE["duration"] or None
+            STATE["transcription_source"] = None
+            yt["duration"] = STATE["duration"]
+            log(f"YouTube (áudio): '{result['title']}' virou o mix "
+                f"({STATE['duration']:.1f}s) — agora toque em Analisar.")
+        else:
+            if result["path"] not in STATE["media"]:
+                STATE["media"].append(result["path"])
+            yt["duration"] = result.get("duration")
+            log(f"YouTube (fundo): '{result['title']}' entrou nas mídias "
+                f"({len(STATE['media'])} no total).")
+        yt.update({"status": "done", "progress": 100,
+                   "message": "Pronto!", "title": result["title"],
+                   "name": result["name"], "error": None,
+                   "media": [Path(m).name for m in STATE["media"]]})
+    except YoutubeImportError as e:
+        yt.update({"status": "error", "error": str(e),
+                   "message": str(e), "progress": None})
+        log(f"YouTube: importação falhou — {e}")
+    except Exception as e:  # nunca derruba o app por causa do download
+        yt.update({"status": "error", "progress": None,
+                   "error": f"Falha inesperada ao importar: {e}",
+                   "message": f"Falha inesperada ao importar: {e}"})
+        log(f"YouTube: erro inesperado — {e}\n{traceback.format_exc(limit=3)}")
+    finally:
+        _YT_LOCK.release()
+
+
+@app.post("/api/youtube/import")
+def youtube_import(payload: dict):
+    """{kind: 'audio'|'media', url}: baixa em thread, status consultável."""
+    kind = str(payload.get("kind") or "")
+    if kind not in ("audio", "media"):
+        return JSONResponse({"ok": False, "error": "Tipo de importação inválido."},
+                            status_code=400)
+    try:
+        canonical = validate_youtube_url(str(payload.get("url") or ""))
+    except YoutubeImportError as e:
+        return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
+    if not youtube_available():
+        return JSONResponse(
+            {"ok": False,
+             "error": "O importador do YouTube (yt-dlp) não está instalado "
+                      "nesta versão. Atualize o app ou rode: pip install yt-dlp"},
+            status_code=503)
+    if not find_tool("ffmpeg"):
+        return JSONResponse(
+            {"ok": False,
+             "error": "ffmpeg não encontrado — ele é necessário p/ importar "
+                      "do YouTube. Instale o ffmpeg (ver README)."},
+            status_code=400)
+    if not _YT_LOCK.acquire(blocking=False):
+        return JSONResponse(
+            {"ok": False,
+             "error": "Já tem um download do YouTube em andamento — "
+                      "espere ele terminar."},
+            status_code=409)
+    job_id = new_job_id()
+    STATE["youtube"] = {"status": "downloading", "kind": kind,
+                        "progress": None, "message": "Baixando do YouTube…",
+                        "title": None, "name": None, "error": None,
+                        "duration": None,
+                        "media": [Path(m).name for m in STATE["media"]]}
+    log(f"YouTube: importando {'áudio (mix)' if kind == 'audio' else 'fundo MP4'} de {canonical}")
+    threading.Thread(target=_run_youtube_import,
+                     args=(kind, canonical, job_id), daemon=True).start()
+    return {"ok": True, "status": "downloading", "kind": kind}
+
+
+@app.get("/api/youtube/status")
+def youtube_status():
+    return {"ok": True, **STATE["youtube"],
+            "media": [Path(m).name for m in STATE["media"]],
+            "mix_name": Path(STATE["mix"]).name if STATE["mix"] else None,
+            "duration": STATE["duration"],
+            "snippet_start": STATE["snippet_start"],
+            "snippet_end": STATE["snippet_end"]}
+
+
+@app.get("/api/mix/file")
+def mix_file():
+    """Mix atual p/ o preview de áudio da GUI (upload ou YouTube)."""
+    if not STATE["mix"] or not Path(STATE["mix"]).exists():
+        return JSONResponse({"ok": False, "error": "Nenhum mix ainda."},
+                            status_code=404)
+    return FileResponse(STATE["mix"], filename=Path(STATE["mix"]).name)
+
+
+@app.get("/api/media/file/{filename}")
+def media_file(filename: str):
+    """Mídia de fundo pelo nome, p/ o preview (upload ou YouTube).
+
+    Só serve arquivo que já está na lista de mídias do projeto —
+    nada de caminho arbitrário do disco.
+    """
+    name = safe_filename(filename)
+    for m in STATE["media"]:
+        if Path(m).name == name and Path(m).exists():
+            return FileResponse(m, filename=name)
+    return JSONResponse({"ok": False, "error": "Mídia não encontrada."},
+                        status_code=404)
 
 
 @app.post("/api/analyze")

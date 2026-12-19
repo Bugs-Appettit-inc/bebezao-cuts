@@ -8,3 +8,6 @@ uvicorn[standard]>=0.29
 python-multipart>=0.0.9
 numpy>=1.26
 librosa>=0.10
+# Importar do YouTube por URL (puro Python, sem compilação;
+# se faltar, o app abre igual e a GUI avisa na hora de importar).
+yt-dlp>=2025.9.26

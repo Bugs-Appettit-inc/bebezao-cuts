@@ -106,6 +106,8 @@ def tools_status() -> dict:
         yolo = "onnxruntime"
     except Exception:
         yolo = None
+    import importlib.util
+    youtube = importlib.util.find_spec("yt_dlp") is not None
     return {
         "ffmpeg": ffmpeg,
         "ffprobe": ffprobe,
@@ -113,6 +115,7 @@ def tools_status() -> dict:
         "whisper": whisper,
         "beat_engine": beat_engine,
         "yolo": yolo,
+        "youtube": youtube,
     }
 
 

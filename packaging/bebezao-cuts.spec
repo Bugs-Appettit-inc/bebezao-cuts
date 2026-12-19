@@ -20,6 +20,16 @@ datas = [
     (os.path.join(ROOT, 'assets', 'fonts'), os.path.join('assets', 'fonts')),
     (os.path.join(ROOT, 'LICENSE'), '.'),
 ]
+# yt-dlp (importar do YouTube): os extratores são carregados
+# dinamicamente — sem coletar os submódulos, o executável abriria
+# sem conseguir importar. Se o yt-dlp não estiver instalado no
+# build, segue sem ele (a GUI avisa na hora de importar).
+try:
+    from PyInstaller.utils.hooks import collect_submodules
+    yt_hidden = collect_submodules('yt_dlp')
+except Exception:
+    yt_hidden = []
+
 binaries = []
 bin_dir = os.path.join(ROOT, 'bin')
 if os.path.isdir(bin_dir):
@@ -35,7 +45,7 @@ a = Analysis(
         'uvicorn.logging', 'uvicorn.loops.auto', 'uvicorn.protocols.http.auto',
         'uvicorn.protocols.websockets.auto', 'uvicorn.lifespan.on',
         'multipart', 'email_validator',
-    ],
+    ] + yt_hidden,
     excludes=['librosa', 'faster_whisper', 'whisper', 'onnxruntime',
               'torch', 'audio_separator', 'tkinter'],
     noarchive=False,

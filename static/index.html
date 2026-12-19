@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bebezão Cuts — Lyric Video Maker local</title>
 <link rel="icon" type="image/png" href="/static/logo-bebezao-cuts.png">
-<link rel="stylesheet" href="/static/style.css?v=3">
+<link rel="stylesheet" href="/static/style.css?v=4">
 <script>try{const u=JSON.parse(localStorage.getItem('bebezao-ui')||'{}');const q=new URLSearchParams(location.search);document.documentElement.dataset.theme=q.get('theme')||u.theme||'ios-modern';if(u.accent)document.documentElement.style.setProperty('--user-accent',u.accent);document.documentElement.dataset.anim=u.anim===false?'off':'on';document.documentElement.dataset.density=u.compact?'compact':'normal'}catch(e){document.documentElement.dataset.theme='ios-modern'}</script>
 </head>
 <body>
@@ -79,6 +79,15 @@
 <section id="tab-audio" class="tab active">
   <label>Mixagem final (áudio base do vídeo) <input type="file" id="mix" accept=".wav,.mp3,.m4a,.aac,.ogg,.opus,.flac,audio/*"></label>
   <label>Vocal isolado — opcional, prioritário p/ o Whisper <input type="file" id="vocal" accept=".wav,.mp3,.m4a,.aac,.ogg,.opus,.flac,audio/*"></label>
+  <div class="ytCard">
+    <label for="ytAudioUrl">🎵 Importar música do YouTube (vira o mix)</label>
+    <div class="ytRow">
+      <input type="url" id="ytAudioUrl" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole o link do YouTube (música/vídeo)">
+      <button type="button" id="ytAudioBtn">Baixar como mix</button>
+    </div>
+    <p class="hint">Um vídeo por vez (playlist não entra), até 30 min. Baixa o áudio em MP3 e já deixa como mixagem — depois é só <b>Analisar batida + transcrever</b>. Use só conteúdo que você tem direito de usar.</p>
+    <div id="ytAudioMsg" class="result" aria-live="polite"></div>
+  </div>
   <p class="hint">Aceita <b>.wav</b> e <b>.mp3</b> (e .m4a/.aac/.ogg/.opus/.flac). Sem vocal separado, o Whisper usa o mix — o instrumental pode atrapalhar a letra.</p>
   <div class="row">
     <label>Sensibilidade da batida <input type="range" id="sensitivity" min="0" max="1" step="0.05" value="0.5"> <span id="sensVal">0.50</span></label>
@@ -109,6 +118,15 @@
 
 <section id="tab-media" class="tab">
   <label>Vídeos / imagens de base (vários) <input type="file" id="mediaFiles" accept="video/*,image/*" multiple></label>
+  <div class="ytCard">
+    <label for="ytMediaUrl">🎬 Importar fundo do YouTube (MP4 até 720p)</label>
+    <div class="ytRow">
+      <input type="url" id="ytMediaUrl" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole o link do vídeo de fundo">
+      <button type="button" id="ytMediaBtn">Baixar fundo</button>
+    </div>
+    <p class="hint">Um vídeo por vez (playlist não entra), até 30 min, MP4 até 720p p/ não pesar no celular. Entra na lista de mídias e já aparece no preview. Use só conteúdo que você tem direito de usar.</p>
+    <div id="ytMediaMsg" class="result" aria-live="polite"></div>
+  </div>
   <label>Imagem de overlay / card de encerramento <input type="file" id="overlay" accept="image/*"></label>
   <div class="grid">
     <label>Resolução de saída
@@ -258,6 +276,6 @@
   </div>
   <button type="button" class="iosSheetCancel" id="iosSheetCancel">Cancelar</button>
 </div>
-<script src="/static/app.js?v=3"></script>
+<script src="/static/app.js?v=4"></script>
 </body>
 </html>

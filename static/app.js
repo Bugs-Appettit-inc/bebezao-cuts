@@ -85,7 +85,8 @@ async function refreshTools() {
   const t = r;
   $("tools").textContent =
     `ffmpeg: ${t.ffmpeg ? "ok" : "FALTANDO — instale o ffmpeg"} · ` +
-    `Whisper: ${t.whisper || "não instalado"} · Batida: ${t.beat_engine}`;
+    `Whisper: ${t.whisper || "não instalado"} · Batida: ${t.beat_engine} · ` +
+    `YouTube: ${t.youtube ? "ok" : "yt-dlp faltando"}`;
   if (!t.ffmpeg_ok) $("tools").style.color = "#ff6b6b";
 }
 refreshTools();
@@ -128,6 +129,103 @@ $("mediaFiles").addEventListener("change", async (e) => {
   schedulePlan();
   $("mediaList").textContent = [...e.target.files].map((f) => "• " + f.name).join("\n");
 });
+// ===== Importar do YouTube por URL (áudio = mix, vídeo = fundo) =====
+function rebuildPreviewSel(selected) {
+  const sel = $("previewMediaSel");
+  sel.innerHTML = previewFiles.length ? "" : '<option value="">(nenhuma ainda)</option>';
+  previewFiles.forEach((f, i) => {
+    const o = document.createElement("option");
+    o.value = i; o.textContent = f.name; sel.appendChild(o);
+  });
+  if (previewFiles.length) sel.value = String(selected ?? previewFiles.length - 1);
+  try { syncIosSelects(); } catch (e) { /* picker ainda não montado */ }
+}
+function renderMediaList(names) {
+  $("mediaList").textContent = (names || []).map((n) => "• " + n).join("\n");
+}
+let ytPolling = false;
+async function pollYoutube(kind) {
+  const msg = $(kind === "audio" ? "ytAudioMsg" : "ytMediaMsg");
+  for (let i = 0; i < 900; i++) {  // até ~15 min consultando o status
+    const st = await fetch("/api/youtube/status").then((x) => x.json())
+      .catch(() => null);
+    if (!st) { msg.textContent = "Perdi contato com o app — confira se ele continua aberto."; return; }
+    if (st.status === "downloading") {
+      msg.textContent = "⬇ " + (st.message || "Baixando do YouTube…") +
+        (st.progress != null ? ` ${st.progress}%` : "");
+      await new Promise((r) => setTimeout(r, 1000));
+      continue;
+    }
+    if (st.status === "error") {
+      msg.textContent = "⚠ " + (st.error || "Não consegui importar esse link.");
+      return;
+    }
+    if (st.status === "done") {
+      if (kind === "audio") {
+        const a = $("previewAudio");
+        a.src = "/api/mix/file?t=" + Date.now(); a.hidden = false;
+        beatsData = []; drawBeatCanvas();
+        if (st.duration) setSnippetFields(0, st.duration, st.duration);
+        msg.textContent = `✓ "${st.title || st.name}" virou o mix` +
+          (st.duration ? ` (${st.duration.toFixed(1)}s)` : "") +
+          ". Próximo passo: toque em Analisar batida + transcrever.";
+      } else {
+        if (st.name && !previewFiles.some((f) => f.name === st.name)) {
+          previewFiles.push({ name: st.name, type: "video/mp4",
+            url: "/api/media/file/" + encodeURIComponent(st.name) });
+        }
+        const idx = Math.max(0, previewFiles.findIndex((f) => f.name === st.name));
+        rebuildPreviewSel(idx);
+        if (previewFiles.length) setPreviewMedia(idx);
+        renderMediaList(st.media);
+        msg.textContent = `✓ "${st.title || st.name}" entrou nas mídias de fundo e já está no preview.`;
+      }
+      refreshTools(); schedulePlan();
+      return;
+    }
+    return;  // idle: nada a fazer
+  }
+  msg.textContent = "O download está demorando muito — confira a internet e tente de novo.";
+}
+async function importYoutube(kind) {
+  if (ytPolling) return;
+  const input = $(kind === "audio" ? "ytAudioUrl" : "ytMediaUrl");
+  const msg = $(kind === "audio" ? "ytAudioMsg" : "ytMediaMsg");
+  const url = input.value.trim();
+  if (!url) { msg.textContent = "Cole o link do YouTube primeiro."; input.focus(); return; }
+  ytPolling = true;
+  $("ytAudioBtn").disabled = true; $("ytMediaBtn").disabled = true;
+  msg.textContent = "⬇ Baixando do YouTube…";
+  try {
+    const r = await fetch("/api/youtube/import", { method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind, url }) }).then((x) => x.json());
+    if (!r.ok) { msg.textContent = "⚠ " + (r.error || "Não consegui importar esse link."); return; }
+    await pollYoutube(kind);
+  } catch (e) {
+    msg.textContent = "⚠ Falha de conexão com o app. Tente de novo.";
+  } finally {
+    ytPolling = false;
+    $("ytAudioBtn").disabled = false; $("ytMediaBtn").disabled = false;
+  }
+}
+$("ytAudioBtn").addEventListener("click", () => importYoutube("audio"));
+$("ytMediaBtn").addEventListener("click", () => importYoutube("media"));
+$("ytAudioUrl").addEventListener("keydown", (e) => { if (e.key === "Enter") importYoutube("audio"); });
+$("ytMediaUrl").addEventListener("keydown", (e) => { if (e.key === "Enter") importYoutube("media"); });
+// Se a página recarregar no meio de um download, retoma o acompanhamento.
+setTimeout(async () => {
+  try {
+    const st = await fetch("/api/youtube/status").then((x) => x.json());
+    if (st.status === "downloading" && !ytPolling) {
+      ytPolling = true;
+      $("ytAudioBtn").disabled = true; $("ytMediaBtn").disabled = true;
+      await pollYoutube(st.kind || "audio");
+      ytPolling = false;
+      $("ytAudioBtn").disabled = false; $("ytMediaBtn").disabled = false;
+    }
+  } catch (e) { /* app ainda subindo */ }
+}, 0);
 $("sensitivity").addEventListener("input", (e) => { $("sensVal").textContent = (+e.target.value).toFixed(2); });
 
 let audioDuration = 0;
@@ -375,8 +473,8 @@ function setPreviewMedia(i) {
   const box = $("previewMedia");
   box.innerHTML = ""; previewEl = null; previewNat = { w: 0, h: 0 };
   if (!f) { layoutPreview(); return; }
-  const url = URL.createObjectURL(f);
-  if (f.type.startsWith("image/")) {
+  const url = f.url || URL.createObjectURL(f);
+  if ((f.type || "").startsWith("image/")) {
     previewEl = document.createElement("img");
     previewEl.onload = () => { previewNat = { w: previewEl.naturalWidth, h: previewEl.naturalHeight }; layoutPreview(); };
   } else {

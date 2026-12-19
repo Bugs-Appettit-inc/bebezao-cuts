@@ -39,6 +39,27 @@ stream/chunks pelo ffmpeg.
    intervalo mínimo e a ordem das mídias. **Regenerar** sorteia
    outras alternativas, cada uma com seu botão de download.
 
+## Importar do YouTube por URL
+
+Nas abas **Áudio** e **Mídia** dá p/ colar um link do YouTube em vez
+de enviar arquivo (usa o `yt-dlp`, já nos requirements e no APK):
+
+- **Áudio → "Baixar como mix"**: baixa o melhor áudio, converte p/
+  MP3 com o ffmpeg do app e já deixa como mixagem — depois é só
+  **Analisar batida + transcrever** (duração e trecho já vêm certos).
+- **Mídia → "Baixar fundo"**: baixa MP4 até **720p** (preferindo
+  h264/aac p/ não pesar no celular; o ffmpeg junta vídeo+áudio
+  quando precisa) e o vídeo entra na lista de mídias e no preview.
+
+Limites: só links `youtube.com` / `youtu.be` / `music.youtube.com`,
+**um vídeo por vez** (playlist é recusada; link de vídeo dentro de
+playlist baixa só aquele vídeo), até **30 min** (áudio até 100 MB,
+fundo até 300 MB). Vídeo privado, com restrição de idade/login ou
+indisponível dá erro claro na tela, sem travar o app. Baixe só
+conteúdo que você tem direito de usar — o arquivo fica local, igual
+aos uploads. Se o `yt-dlp` não estiver instalado, a GUI avisa na
+hora de importar (`pip install yt-dlp`) e o resto segue normal.
+
 ## Estrutura
 
 ```
