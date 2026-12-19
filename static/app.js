@@ -37,6 +37,8 @@ function showTab(name) {
 }
 window.addEventListener("resize", moveThumb);
 requestAnimationFrame(moveThumb);
+window.addEventListener("load", moveThumb);
+document.fonts?.ready.then(moveThumb);
 
 // Seções expansíveis abrindo/fechando com altura animada (spring do iOS),
 // em vez do pulo seco do <details> nativo.
@@ -67,10 +69,17 @@ document.querySelectorAll("details.group").forEach((d) => {
 addEventListener("scroll", () =>
   document.body.classList.toggle("scrolled", scrollY > 90), { passive: true });
 document.querySelectorAll(".tabs button").forEach((b) => {
-  b.addEventListener("click", () => { showTab(b.dataset.tab); location.hash = b.dataset.tab; });
+  b.addEventListener("click", () => { showTab(b.dataset.tab); history.replaceState(null, "", "#" + b.dataset.tab); });
 });
-if (["audio", "media", "subs", "render"].includes(location.hash.slice(1)))
-  showTab(location.hash.slice(1));
+if (["audio", "media", "subs", "render"].includes(location.hash.slice(1))) {
+  // #media casa com o input de mídia: sem tirar o hash antes, o navegador
+  // pula a página até ele. replaceState não dispara esse pulo.
+  const tab = location.hash.slice(1);
+  history.replaceState(null, "", location.pathname + location.search);
+  showTab(tab);
+  history.replaceState(null, "", "#" + tab);
+  scrollTo(0, 0);
+}
 
 async function refreshTools() {
   const r = await fetch("/api/status").then((x) => x.json());
@@ -107,7 +116,7 @@ $("overlay").addEventListener("change", async (e) => {
   await upload("overlay", e.target.files[0]);
 });
 $("fontUpload").addEventListener("change", async (e) => { await upload("font", e.target.files[0]); loadSubs(); });
-$("media").addEventListener("change", async (e) => {
+$("mediaFiles").addEventListener("change", async (e) => {
   previewFiles = [...e.target.files];
   const sel = $("previewMediaSel");
   sel.innerHTML = previewFiles.length ? "" : '<option value="">(nenhuma ainda)</option>';
@@ -870,3 +879,8 @@ $("cfgCompact").addEventListener("change", (e) => saveUi({ compact: e.target.che
 $("cfgReset").addEventListener("click", () => { localStorage.removeItem(UI_KEY); applyUi({}); });
 applyUi();
 if (new URLSearchParams(location.search).get("config") === "1") $("configDialog").showModal();
+
+// Celular: "O que dá pra fazer" nasce fechado — o preview fica compacto
+// e rola junto com a página em vez de ficar na frente do conteúdo.
+if (matchMedia("(max-width: 900px)").matches)
+  document.querySelector(".capGroup")?.removeAttribute("open");

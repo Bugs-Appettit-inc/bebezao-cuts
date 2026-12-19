@@ -11,7 +11,7 @@
 <body>
 <header>
   <div class="brand"><img class="brand-logo" src="/static/logo-bebezao-cuts.png" alt="Logo Bebezão Cuts"><div><h1>Bebezão Cuts</h1><p class="subtitle">Lyric video · 100% local</p></div></div>
-  <div class="headerActions"><div id="tools" class="tools">Verificando ferramentas…</div><button id="configBtn" type="button" aria-haspopup="dialog">⚙ Configurações</button></div>
+  <div class="headerActions"><div id="tools" class="tools">Verificando ferramentas…</div><button id="configBtn" type="button" aria-haspopup="dialog" aria-label="Configurações">⚙ Configurações</button></div>
 </header>
 <dialog id="configDialog" class="configDialog" aria-labelledby="configTitle">
   <form method="dialog" class="configSheet">
@@ -108,7 +108,7 @@
 </section>
 
 <section id="tab-media" class="tab">
-  <label>Vídeos / imagens de base (vários) <input type="file" id="media" accept="video/*,image/*" multiple></label>
+  <label>Vídeos / imagens de base (vários) <input type="file" id="mediaFiles" accept="video/*,image/*" multiple></label>
   <label>Imagem de overlay / card de encerramento <input type="file" id="overlay" accept="image/*"></label>
   <div class="grid">
     <label>Resolução de saída

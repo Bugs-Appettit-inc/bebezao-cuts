@@ -403,3 +403,60 @@ html[data-theme="beos"]{--spring:linear;--ease-out:linear}
 html[data-theme="beos"] *,html[data-theme="beos"] *::before,html[data-theme="beos"] *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
 html[data-theme="gnome"]{--spring:cubic-bezier(.25,.8,.35,1);--ease-out:cubic-bezier(.25,.8,.35,1)}
 html[data-theme="gnome"] button:active{transform:scale(.985)}
+
+/* ===== Celular: preview compacto que ROLA junto (nunca fica na frente) =====
+   Antes o dock era sticky no mobile e ocupava a tela toda por cima do
+   conteúdo ao rolar; e label com switch quebrava (switch sozinho em cima,
+   texto embaixo). Agora: dock estático e baixo, "O que dá pra fazer"
+   fechado (JS), switch sempre ao lado do texto. */
+@media (max-width:900px){
+  header,.tabs{padding-left:14px;padding-right:14px}
+  header{padding-top:14px;align-items:center;flex-wrap:nowrap}
+  .brand{gap:10px;min-width:0}
+  .brand-logo{width:54px;height:54px}
+  header h1{font-size:24px;white-space:nowrap}
+  .subtitle{font-size:13px}
+  .tools{display:none}
+  #configBtn{padding:9px 13px;font-size:14px}
+  .tabs{top:8px;margin-top:12px}
+  .tabs button{font-size:13px;padding:8px 2px}
+  .workspace{padding:0 12px;gap:12px}
+  main{padding-top:2px;padding-bottom:36px}
+  section.tab>*{margin-top:12px}
+  .previewDock{position:static;top:auto;z-index:auto;max-height:none;overflow:visible;
+    grid-template-columns:104px minmax(0,1fr);column-gap:14px;padding:12px 14px}
+  .previewDock .preview{grid-row:2/5;width:104px;max-width:104px;margin:10px 0 0;border-radius:22px}
+  .previewDock .preview.wide{width:104px}
+  .previewDock .preview.square,.previewDock .preview.portrait45{width:104px;max-width:104px}
+  #previewCaption{display:none}
+  label.presetPick{grid-column:2;flex-direction:column;align-items:stretch;gap:6px;
+    border-top:0;padding-top:2px;margin-top:8px}
+  .presetPick select{width:100%;min-width:0}
+  #presetDesc{grid-column:2;margin:2px 0 0;font-size:12.5px}
+  .capGroup{grid-column:1/-1;margin-top:8px}
+  #previewAudio,#beatCanvas,#previewFinal{grid-column:1/-1}
+  /* Switch sempre ao lado do texto, sem quebrar em duas linhas */
+  label:has(>input[type=checkbox]){flex-wrap:nowrap;align-items:center}
+  label:has(>input[type=checkbox])>input[type=checkbox]{flex:0 0 auto}
+  .grid{grid-template-columns:minmax(0,1fr);padding:4px 16px}
+  .row label{flex:1 1 100%}
+  section.tab>label{padding:14px 16px}
+  input,select,textarea{min-width:0}
+  label>select,label>input[type=text],label>input[type=number]{flex:1 1 140px;min-width:0}
+  input[type=file]{flex:1 1 100%;min-width:0}
+  input[type=range]{flex:1 1 140px;min-width:0}
+  table{display:block;overflow-x:auto}
+  #analyze,button.big{width:100%}
+  .configSheet{padding:18px;border-radius:26px}
+  .themeGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:900px){
+  .tabs{padding:3px}
+  #previewEmpty{font-size:12px;padding:12px 10px 52px}
+  label:has(>input[type=range])>input[type=range]{order:3;flex:1 1 100%}
+  label:has(>input[type=range])>span{margin-left:auto;color:var(--muted);font-size:14px}
+}
+@media (max-width:480px){
+  #configBtn{font-size:0;width:42px;height:42px;padding:0;border-radius:50%}
+  #configBtn::before{content:"⚙";font-size:19px}
+}
