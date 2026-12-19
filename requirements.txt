@@ -1,0 +1,10 @@
+# Núcleo: só o que o app precisa para abrir (GUI + batida com librosa).
+# NADA aqui pode travar a instalação: Whisper, separação de vocal e
+# YOLO são opcionais e vão em requirements-optional.txt — se um deles
+# falhar (ex.: onnxruntime sem wheel para o seu Python), o app abre
+# mesmo assim e a GUI avisa o que está faltando.
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+numpy>=1.26
+librosa>=0.10

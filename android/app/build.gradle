@@ -1,0 +1,49 @@
+plugins {
+    id 'com.android.application'
+    id 'com.chaquo.python'
+}
+
+android {
+    namespace 'com.bugsappetit.bebezaocuts'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.bugsappetit.bebezaocuts'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+        // Só arm64 (celulares atuais, ex.: POCO F3). O ffmpeg estático
+        // embutido (jniLibs) também é arm64.
+        ndk { abiFilters 'arm64-v8a' }
+    }
+
+    // ffmpeg/ffprobe vão como "bibliotecas nativas" (libffmpeg.so):
+    // é o jeito de o Android deixar executar binário dentro do APK.
+    packaging {
+        jniLibs { useLegacyPackaging true }
+    }
+    buildTypes {
+        release { minifyEnabled false }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version '3.12'
+        pip {
+            // Mesma base leve do executável desktop: sem Whisper/YOLO/
+            // librosa (batida pelo motor numpy). pydantic<2 porque o
+            // pydantic-core (Rust) não tem wheel Android no índice.
+            install 'fastapi==0.115.14'
+            install 'pydantic==1.10.27'
+            install 'uvicorn==0.34.0'
+            install 'python-multipart==0.0.20'
+            install 'numpy==1.26.2'
+        }
+    }
+}

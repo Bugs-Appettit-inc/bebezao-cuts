@@ -1,0 +1,25 @@
+# Opcionais — instale só o que for usar. Se algum falhar, o app
+# continua funcionando sem ele (a GUI avisa o que está faltando).
+# NENHUM deles vai no requirements.txt nem no requirements-lite.txt:
+# um pacote opcional nunca mais pode travar a instalação inteira.
+
+# Transcrição com Whisper (faster-whisper).
+# Precisa de onnxruntime>=1.14,<2 — que ainda NÃO tem wheel para
+# Python 3.15 (dez/2026). No Python 3.15, use Python 3.12/3.13
+# ou importe legendas .srt/.json manualmente na aba Legendas.
+faster-whisper>=1.0
+
+# Centralizar na pessoa (YOLO): detecção com YOLOv8n via onnxruntime.
+# Sem ele, a opção "Centralizar na pessoa (YOLO)" fica indisponível e
+# o corte volta a ser centralizado (nada quebra).
+# O modelo yolov8n.onnx (12,8 MB) já vai no repo em assets/models/;
+# se faltar, baixa sozinho na primeira ativação.
+onnxruntime>=1.17
+
+# Separação de vocal (só p/ o checkbox "Isolar vocal"):
+# MDX-Net via audio-separator. Ele importa torch mesmo rodando a
+# inferência convertida p/ torch (CPU) — instale o torch CPU antes:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+# No Termux pode não haver wheel de torch p/ ARM — nesse caso a
+# separação fica indisponível e o Whisper usa o mix (fallback).
+audio-separator>=0.49

@@ -1,0 +1,5 @@
+# Leve: só a GUI (Whisper e librosa são opcionais — a GUI avisa se faltarem)
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+numpy>=1.26

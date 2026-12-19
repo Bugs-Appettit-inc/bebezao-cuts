@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bebezão Cuts — Lyric Video Maker local</title>
+<link rel="icon" type="image/png" href="/static/logo-bebezao-cuts.png">
+<link rel="stylesheet" href="/static/style.css">
+<script>try{const u=JSON.parse(localStorage.getItem('bebezao-ui')||'{}');const q=new URLSearchParams(location.search);document.documentElement.dataset.theme=q.get('theme')||u.theme||'ios-modern';if(u.accent)document.documentElement.style.setProperty('--user-accent',u.accent);document.documentElement.dataset.anim=u.anim===false?'off':'on';document.documentElement.dataset.density=u.compact?'compact':'normal'}catch(e){document.documentElement.dataset.theme='ios-modern'}</script>
+</head>
+<body>
+<header>
+  <div class="brand"><img class="brand-logo" src="/static/logo-bebezao-cuts.png" alt="Logo Bebezão Cuts"><div><h1>Bebezão Cuts</h1><p class="subtitle">Lyric video · 100% local</p></div></div>
+  <div class="headerActions"><div id="tools" class="tools">Verificando ferramentas…</div><button id="configBtn" type="button" aria-haspopup="dialog">⚙ Configurações</button></div>
+</header>
+<dialog id="configDialog" class="configDialog" aria-labelledby="configTitle">
+  <form method="dialog" class="configSheet">
+    <div class="configHead"><div><h2 id="configTitle">Personalizar</h2><p>Tema, cor e movimento do Bebezão Cuts. Fica salvo neste aparelho.</p></div><button class="configClose" value="close" aria-label="Fechar">×</button></div>
+    <h3>Estilo da interface</h3>
+    <p class="hint">Referências de época estudadas nos guias preservados do Aresluna — visual recriado aqui, sem copiar assets.</p>
+    <div class="themeGrid" role="radiogroup" aria-label="Tema">
+      <button type="button" data-theme-choice="ios-modern"><span class="themeSwatch sw-ios"></span><b>iOS moderno</b><small>Limpo, squircle, blur</small></button>
+      <button type="button" data-theme-choice="ios-skeuo"><span class="themeSwatch sw-skeuo"></span><b>iOS skeuomorphic</b><small>Coisas de verdade, brilho e textura</small></button>
+      <button type="button" data-theme-choice="macos"><span class="themeSwatch sw-mac"></span><b>macOS Aqua</b><small>Pinstripe e botões gel</small></button>
+      <button type="button" data-theme-choice="beos"><span class="themeSwatch sw-beos"></span><b>BeOS</b><small>Aba amarela e bevel</small></button>
+      <button type="button" data-theme-choice="gnome"><span class="themeSwatch sw-gnome"></span><b>GNOME</b><small>Adwaita, headerbar e flat</small></button>
+    </div>
+    <h3>Cor de destaque</h3>
+    <div class="accentRow">
+      <button type="button" data-accent="" class="accentAuto">Do tema</button>
+      <button type="button" data-accent="#007aff" style="--sw:#007aff" aria-label="Azul"></button>
+      <button type="button" data-accent="#af52de" style="--sw:#af52de" aria-label="Roxo"></button>
+      <button type="button" data-accent="#ff2d55" style="--sw:#ff2d55" aria-label="Rosa"></button>
+      <button type="button" data-accent="#ff9500" style="--sw:#ff9500" aria-label="Laranja"></button>
+      <button type="button" data-accent="#34c759" style="--sw:#34c759" aria-label="Verde"></button>
+      <label class="accentCustom">Outra <input type="color" id="accentCustom" value="#007aff"></label>
+    </div>
+    <div class="configToggles">
+      <label><input type="checkbox" id="cfgAnim" checked> Animações da interface</label>
+      <label><input type="checkbox" id="cfgCompact"> Interface compacta</label>
+    </div>
+    <div class="row configFoot"><button type="button" id="cfgReset">Restaurar padrão</button><button value="close" class="big">Pronto</button></div>
+  </form>
+</dialog>
+<nav class="tabs" aria-label="Etapas">
+  <span class="thumb" aria-hidden="true"></span>
+  <button data-tab="audio" class="active">Áudio</button>
+  <button data-tab="media">Mídia</button>
+  <button data-tab="subs">Legendas</button>
+  <button data-tab="render">Renderizar</button>
+</nav>
+
+<div class="workspace">
+<aside class="previewDock" id="previewDock" aria-label="Preview ao vivo">
+  <div class="dockHead"><h2>Preview</h2><span id="planBadge" class="planBadge">sem renderizar</span></div>
+      <div id="preview" class="preview">
+        <div id="previewMedia"></div>
+        <img id="previewOverlay" alt="" hidden>
+        <div id="previewSub">legenda grande aqui</div>
+        <div class="stretchHandle top" id="stretchTop" title="Arraste p/ esticar verticalmente"></div>
+        <div class="stretchHandle bottom" id="stretchBottom" title="Arraste p/ esticar verticalmente"></div>
+        <div id="previewEmpty">Envie um vídeo ou imagem de base<br>e ele aparece aqui p/ enquadrar.</div>
+      </div>
+  <audio id="previewAudio" controls hidden></audio>
+  <canvas id="beatCanvas" width="600" height="72" hidden></canvas>
+  <button id="previewFinal" type="button" hidden>▶ Ver o render final no preview</button>
+  <p id="previewCaption" class="hint">Envie mídia e áudio — o preview acompanha todas as abas, sem renderizar.</p>
+  <label class="presetPick">Preset
+    <select id="presetSel"><option value="">Personalizado</option></select>
+  </label>
+  <p id="presetDesc" class="hint"></p>
+  <details class="group capGroup" open><summary>O que dá pra fazer</summary>
+    <ul id="capList" class="capList"></ul>
+    <p class="hint">Fonte, texto, cor e posição mudam <b>na hora no preview</b>. No render, só a composição (legenda/card) roda de novo — o fundo pesado vem do cache. Fundo novo só quando muda mídia, corte, efeito, resolução ou trecho.</p>
+  </details>
+</aside>
+
+<main>
+<section id="tab-audio" class="tab active">
+  <label>Mixagem final (áudio base do vídeo) <input type="file" id="mix" accept=".wav,.mp3,.m4a,.aac,.ogg,.opus,.flac,audio/*"></label>
+  <label>Vocal isolado — opcional, prioritário p/ o Whisper <input type="file" id="vocal" accept=".wav,.mp3,.m4a,.aac,.ogg,.opus,.flac,audio/*"></label>
+  <p class="hint">Aceita <b>.wav</b> e <b>.mp3</b> (e .m4a/.aac/.ogg/.opus/.flac). Sem vocal separado, o Whisper usa o mix — o instrumental pode atrapalhar a letra.</p>
+  <div class="row">
+    <label>Sensibilidade da batida <input type="range" id="sensitivity" min="0" max="1" step="0.05" value="0.5"> <span id="sensVal">0.50</span></label>
+    <label>Modelo Whisper
+      <select id="model"><option>tiny</option><option>base</option><option>small</option><option>medium</option></select>
+    </label>
+    <label><input type="checkbox" id="separateVocal"> Isolar vocal com IA antes do Whisper (baixa o modelo uma vez, pode demorar)</label>
+    <button id="analyze">Analisar batida + transcrever</button>
+  </div>
+  <div id="beatResult" class="result"></div>
+  <details class="group"><summary>Trecho da música (estilo Reels/TikTok)</summary>
+    <p class="hint" id="audioDuration">Analise o áudio primeiro para ver a duração.</p>
+    <div class="row">
+      <label>Início (s) <input type="number" id="snippetStart" value="0" step="0.5" min="0"></label>
+      <label>Fim (s) <input type="number" id="snippetEnd" value="" step="0.5" min="0"></label>
+      <button id="saveSnippet">Usar este trecho</button>
+    </div>
+    <div class="row">
+      <button data-snippet="15">15 s</button>
+      <button data-snippet="30">30 s</button>
+      <button data-snippet="60">60 s</button>
+      <button data-snippet="full">Música inteira</button>
+    </div>
+    <p class="hint">Os botões pegam o trecho a partir do início atual. O render (único ou em lote) usa só esse trecho: áudio, batidas, legendas e card são recortados juntos.</p>
+    <div id="snippetMsg" class="result"></div>
+  </details>
+</section>
+
+<section id="tab-media" class="tab">
+  <label>Vídeos / imagens de base (vários) <input type="file" id="media" accept="video/*,image/*" multiple></label>
+  <label>Imagem de overlay / card de encerramento <input type="file" id="overlay" accept="image/*"></label>
+  <div class="grid">
+    <label>Resolução de saída
+      <select id="resolution"><option value="9:16">9:16 vertical (1080×1920)</option><option value="16:9">16:9 (1920×1080)</option><option value="1:1">1:1 (1080×1080)</option><option value="4:5">4:5 (1080×1350)</option><option value="custom">Personalizada</option></select>
+    </label>
+    <label class="customRes">Largura <input type="number" id="customW" value="1080"></label>
+    <label class="customRes">Altura <input type="number" id="customH" value="1920"></label>
+    <label>Modo de corte
+      <select id="cutMode"><option value="beat">Corte seco na batida</option><option value="shake">Micro-zoom / shake na batida</option><option value="scene">Troca de cena</option></select>
+    </label>
+    <label>Intervalo mínimo entre cortes (s) <input type="number" id="minCut" value="0.5" step="0.1" min="0.1"></label>
+    <label>Squash &amp; stretch
+      <select id="squash"><option value="none">Nenhum</option><option value="compress_h">Comprimir horizontal / esticar vertical</option><option value="stretch_h">Esticar horizontal / comprimir vertical</option></select>
+    </label>
+    <label>Intensidade do squash <input type="range" id="squashInt" min="0" max="0.5" step="0.05" value="0.25"></label>
+    <label><input type="checkbox" id="zoom" checked> Zoom progressivo</label>
+    <label><input type="checkbox" id="shake"> Shake leve na batida</label>
+  </div>
+  <details class="group"><summary>Preview — automático × manual, item por item</summary>
+    <p class="hint">Cada item decide sozinho: marque <b>Automático</b> ou <b>Manual</b>. No manual, você mesmo arrasta/estica no preview e a legenda e a imagem acompanham. O que ficar automático continua como antes (YOLO/centro, squash, posição da legenda).</p>
+    <p class="hint">O palco do preview fica fixo no painel ao lado (visível em todas as abas) — arraste nele mesmo. Aqui ficam os controles:</p>
+    <div class="previewWrap">
+      <div class="previewControls">
+        <label>Mídia no preview <select id="previewMediaSel"><option value="">(nenhuma ainda)</option></select></label>
+        <label>Enquadramento
+          <select id="frameMode"><option value="auto">Automático (YOLO / centro)</option><option value="manual">Manual (arrastar no preview)</option></select>
+        </label>
+        <label>Esticar verticalmente
+          <select id="stretchMode"><option value="auto">Automático (squash &amp; stretch)</option><option value="manual">Manual (arrastar as bordas / slider)</option></select>
+        </label>
+        <label>Legenda
+          <select id="subMode"><option value="auto">Automática (posição da aba Legendas)</option><option value="manual">Manual (arrastar a legenda no preview)</option></select>
+        </label>
+        <label>Imagem / card de encerramento
+          <select id="overlayMode"><option value="auto">Automático (tela cheia, centro)</option><option value="manual">Manual (arrastar a imagem no preview)</option></select>
+        </label>
+        <label><input type="checkbox" id="showOverlayPreview"> Mostrar imagem/card no preview</label>
+        <label>Zoom manual <input type="range" id="manualZoom" min="50" max="300" step="5" value="100"> <span id="manualZoomVal">1,00×</span></label>
+        <label>Esticar vertical manual <input type="range" id="manualStretchY" min="40" max="250" step="5" value="100"> <span id="manualStretchYVal">1,00×</span></label>
+        <label>Posição do corte (horizontal) <input type="range" id="manualCrop" min="0" max="100" step="1" value="50"> <span id="manualCropVal">50% (meio)</span></label>
+        <div class="row"><button id="frameReset" type="button">↺ Resetar enquadramento manual</button></div>
+        <p class="hint" id="frameReadout">Arraste o vídeo p/ enquadrar · bordas de cima/baixo esticam · arraste a legenda e a imagem quando estiverem em manual.</p>
+      </div>
+    </div>
+    <label><input type="checkbox" id="yoloCenter"> Centralizar na pessoa (YOLO) — o corte acompanha a pessoa no vídeo</label>
+    <p class="hint">Vale no enquadramento <b>automático</b>. Na primeira vez, baixa o modelo YOLOv8n (12,8 MB). Precisa de onnxruntime (<code>pip install -r requirements-optional.txt</code>). No Termux ainda não testado — sem ele, o corte fica centralizado como antes. Com o YOLO desligado, o slider de posição do corte manda (0% = esquerda, 50% = meio, 100% = direita).</p>
+  </details>
+  <details class="group"><summary>Efeitos — estilo do vídeo do Juliano (nitidez + grão)</summary>
+    <label>Nitidez (sharpness) <input type="range" id="sharpness" min="0" max="2" step="0.1" value="0"> <span id="sharpVal">0 (desligado)</span></label>
+    <label>Ruído / grão <input type="range" id="noise" min="0" max="50" step="1" value="0"> <span id="noiseVal">0 (desligado)</span></label>
+    <p class="hint">A ordem é sempre essa: primeiro a nitidez, depois o ruído por cima.</p>
+    <label><input type="checkbox" id="flashBeat"> Flash na batida (piscar — brilho dispara a cada beat)</label>
+    <label>Intensidade do flash <input type="range" id="flashInt" min="0" max="0.5" step="0.05" value="0.25"> <span id="flashVal">0.25</span></label>
+    <label><input type="checkbox" id="jumpCut"> Cortes de salto na batida (a cada beat o vídeo salta pra frente no tempo)</label>
+    <label>Quanto salta <input type="range" id="jumpFactor" min="1" max="4" step="0.5" value="2"> <span id="jumpVal">2× (mostra 1 trecho, pula 1)</span></label>
+  </details>
+  <details class="group"><summary>Preset “I won't” — lyric kinetic pixel + beat</summary>
+    <p class="hint">Letra pixelada (VT323) palavra por palavra pulando de posição/tamanho (branco por padrão, cores opcionais), fundo serrilhado cortando no beat e boom (punch-zoom) no grave. Carregue o preset abaixo ou ligue na mão:</p>
+    <label><input type="checkbox" id="kineticLyric"> Lyric kinetic (palavra por palavra mexendo)</label>
+    <label><input type="checkbox" id="kineticColors"> Cores nas palavras (desligado = só branco, menos cor)</label>
+    <label><input type="checkbox" id="kineticEmoji" checked> Emojis quando a palavra combina (noite 🌙, estrada 🛣️…)</label>
+    <label><input type="checkbox" id="beatBoom"> Boom no beat (punch-zoom no grave)</label>
+    <label>Força do boom <input type="range" id="boomInt" min="0" max="0.15" step="0.01" value="0.06"> <span id="boomVal">0.06</span></label>
+    <label>Serrilhado / pixelate <input type="range" id="pixelate" min="1" max="8" step="1" value="1"> <span id="pixelateVal">1× (desligado)</span></label>
+    <label>Taxa de frames <select id="fps"><option value="30">30 fps</option><option value="60">60 fps</option></select></label>
+  </details>
+  <details class="group"><summary>Card de encerramento / destaque</summary>
+    <label>Título <input type="text" id="ovTitle" placeholder="Ex.: Rosário"></label>
+    <label>Artista / crédito <input type="text" id="ovArtist" placeholder="Ex.: Acoguibo"></label>
+    <label>Início (s no trecho, vazio = últimos 8 s) <input type="number" id="ovStart" step="0.5"></label>
+    <label>Fim (s no trecho, vazio = fim do trecho) <input type="number" id="ovEnd" step="0.5"></label>
+    <div class="row"><button id="loadRosario">Carregar preset “Rosário”</button><button id="loadDefault">Carregar preset padrão</button><button id="loadAcoguibo">Carregar preset “Açoguibo”</button><button id="loadIWont">Carregar preset “I won't”</button></div>
+  </details>
+  <div id="mediaList" class="result"></div>
+</section>
+
+<section id="tab-subs" class="tab">
+  <details class="group" open><summary>Letra pronta — o Whisper sincroniza e gera o SRT</summary>
+    <p class="hint">Cole a letra aqui (uma linha por verso, ou um .srt/.lrc inteiro) e o Whisper ouve o áudio só pra achar o tempo de cada linha — o texto continua sendo o seu, ele não reescreve nada. O resultado cai na tabela abaixo e dá pra exportar o .srt. Precisa do áudio enviado na aba Áudio (vocal isolado sincroniza melhor; modelo Whisper <b>small</b> ou maior acerta bem mais que o tiny).</p>
+    <label>Letra <textarea id="lyricsText" rows="8" placeholder="eu quero carregar você&#10;e seus problemas comigo&#10;você não me entende&#10;e nunca vai entender"></textarea></label>
+    <div class="row">
+      <label>…ou arquivo de letra (.txt/.srt/.lrc) <input type="file" id="lyricsFile" accept=".txt,.srt,.lrc,text/plain"></label>
+      <label>Idioma da letra <select id="lyricsLang"><option value="pt">Português</option><option value="en">Inglês</option><option value="es">Espanhol</option><option value="auto">Automático</option></select></label>
+      <button id="syncLyrics">🎧 Sincronizar letra com o Whisper</button>
+    </div>
+    <div id="lyricsMsg" class="result"></div>
+  </details>
+  <div class="row">
+    <button id="loadSubs">Carregar legendas</button>
+    <label>Importar .srt/.json <input type="file" id="importSubs" accept=".srt,.json"></label>
+    <button id="exportSrt">Exportar .srt</button>
+    <button id="exportJson">Exportar .json</button>
+    <button id="addLine">+ Adicionar linha</button>
+  </div>
+  <table id="subsTable"><thead><tr><th>Início</th><th>Fim</th><th>Texto</th><th>Ações</th></tr></thead><tbody></tbody></table>
+  <h3>Fonte e estilo</h3>
+  <div class="grid">
+    <label>Fonte <select id="fontName"></select></label>
+    <label>Upload .ttf/.otf <input type="file" id="fontUpload" accept=".ttf,.otf"></label>
+    <label>Tamanho <input type="number" id="fontSize" value="64"></label>
+    <label>Cor do texto <input type="color" id="fontColor" value="#ffffff"></label>
+    <label>Contorno <input type="number" id="outline" value="3" min="0" max="10"></label>
+    <label>Sombra <input type="number" id="shadow" value="2" min="0" max="10"></label>
+    <label>Posição vertical
+      <select id="position"><option value="bottom">Embaixo</option><option value="middle">Meio</option><option value="top">Topo</option></select>
+    </label>
+    <label>Margem vertical (px) <input type="number" id="marginV" value="60"></label>
+    <label>Esticar letra — largura % <input type="number" id="scaleX" value="100" min="50" max="200"></label>
+    <label>Esticar letra — altura % <input type="number" id="scaleY" value="100" min="50" max="200"></label>
+  </div>
+  <button id="saveSubs">Salvar legendas + estilo</button>
+  <div id="subsMsg" class="result"></div>
+</section>
+
+<section id="tab-render" class="tab">
+  <p>Confere tudo nas abas anteriores e renderiza. O vídeo sai em <code>output/</code>.</p>
+  <p id="snippetSummary" class="result"></p>
+  <p id="planMsg" class="result planMsg">Conferindo o cache…</p>
+  <label><input type="checkbox" id="forceRender"> Renderizar do zero (ignorar o cache)</label>
+  <button id="renderBtn" class="big">▶ Renderizar vídeo (.mp4)</button>
+  <div class="row"><span id="cacheInfo" class="hint"></span><button id="clearCache" type="button">Limpar cache de render</button></div>
+  <div class="progress"><div id="bar"></div></div>
+  <p id="pct">0%</p>
+  <pre id="logs"></pre>
+  <a id="download" class="big hidden" href="/api/download" download>⬇ Baixar vídeo final (.mp4)</a>
+  <p id="renderMsg" class="result"></p>
+  <h3>Lote — várias variações do mesmo trecho</h3>
+  <p class="hint">A variação 1 é a sua configuração. As outras mudam corte, squash, shake, zoom e a ordem das mídias. Regenerar sorteia outras alternativas.</p>
+  <div class="row">
+    <label>Variações
+      <select id="batchCount"><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option></select>
+    </label>
+    <button id="batchBtn" class="big">▶ Gerar lote</button>
+    <button id="regenBtn">↻ Regenerar lote</button>
+  </div>
+  <p id="batchMsg" class="result"></p>
+  <div id="batchList" class="result"></div>
+</section>
+</main>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>
