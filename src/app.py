@@ -46,6 +46,19 @@ STATIC_DIR = BASE_DIR / "static"
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
+@app.middleware("http")
+async def no_cache_ui(request, call_next):
+    """UI nunca em cache: sem isto a WebView do Android servia o
+    CSS/JS da versão anterior do APK e o preview voltava a ficar
+    sobreposto mesmo com o app atualizado (vídeo do Mateus)."""
+    resp = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+        resp.headers["Pragma"] = "no-cache"
+        resp.headers["Expires"] = "0"
+    return resp
+
+
 def log(msg: str) -> None:
     STATE["logs"].append(msg)
     STATE["logs"] = STATE["logs"][-200:]
