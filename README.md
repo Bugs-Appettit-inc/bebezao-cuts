@@ -390,6 +390,15 @@ executável. Build local do desktop:
 `pip install -r requirements-lite.txt pyinstaller` e
 `pyinstaller packaging/bebezao-cuts.spec`.
 
+O APK é assinado sempre com a **mesma chave** (secrets
+`BEBEZAO_KEYSTORE_*`/`BEBEZAO_KEY_*` do Actions; fingerprint
+SHA-256 do certificado
+`20:7C:33:EC:D7:CA:EF:FE:7C:62:E0:AF:E6:33:B1:69:A5:41:C5:77:EA:41:7A:3B:4B:CC:C7:98:73:2E:A6:98`),
+p/ o Android aceitar atualizar por cima da versão instalada.
+APKs antigos (até a v1.2) foram assinados com chave debug gerada
+em cada build do CI: p/ sair deles p/ a v1.4+, desinstale o app
+uma vez e instale o APK novo — daí em diante, atualiza por cima.
+
 ## Personalização e temas
 
 O botão **⚙ Configurações** abre a personalização da interface: tema,

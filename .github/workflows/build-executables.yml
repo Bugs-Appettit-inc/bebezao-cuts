@@ -131,12 +131,34 @@ jobs:
             cp /tmp/ffmpeg-*/bin/ffprobe android/app/src/main/jniLibs/arm64-v8a/libffprobe.so
           fi
           ls -la android/app/src/main/jniLibs/arm64-v8a/
-      - name: Build do APK (debug, instalável direto)
+      - name: Chave de assinatura estável (secrets)
+        env:
+          BEBEZAO_KEYSTORE_BASE64: ${{ secrets.BEBEZAO_KEYSTORE_BASE64 }}
+        run: |
+          # Sem a chave fixa, cada runner assina com uma chave debug
+          # nova e o Android recusa atualizar o app (erro de signer).
+          # Falha alto em vez de gerar APK com assinatura trocada.
+          if [ -z "$BEBEZAO_KEYSTORE_BASE64" ]; then
+            echo "::error::secret BEBEZAO_KEYSTORE_BASE64 ausente — APK sairia com assinatura instável"
+            exit 1
+          fi
+          echo "$BEBEZAO_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/bebezao-cuts.p12"
+          ls -la "$RUNNER_TEMP/bebezao-cuts.p12"
+      - name: Build do APK (assinatura estável, instalável direto)
         working-directory: android
+        env:
+          BEBEZAO_KEYSTORE_FILE: ${{ runner.temp }}/bebezao-cuts.p12
+          BEBEZAO_KEYSTORE_PASSWORD: ${{ secrets.BEBEZAO_KEYSTORE_PASSWORD }}
+          BEBEZAO_KEY_ALIAS: ${{ secrets.BEBEZAO_KEY_ALIAS }}
+          BEBEZAO_KEY_PASSWORD: ${{ secrets.BEBEZAO_KEY_PASSWORD }}
         run: |
           gradle wrapper --gradle-version 8.9
           ./gradlew assembleDebug --stacktrace
           cp app/build/outputs/apk/debug/app-debug.apk ../bebezao-cuts-android-arm64.apk
+      - name: Conferir assinatura do APK
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs bebezao-cuts-android-arm64.apk | grep -i "SHA-256 digest"
       - uses: actions/upload-artifact@v4
         with:
           name: bebezao-cuts-android-arm64
