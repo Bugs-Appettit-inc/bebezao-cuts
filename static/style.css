@@ -460,3 +460,103 @@ html[data-theme="gnome"] button:active{transform:scale(.985)}
   #configBtn{font-size:0;width:42px;height:42px;padding:0;border-radius:50%}
   #configBtn::before{content:"⚙";font-size:19px}
 }
+
+
+/* ===== Select estilo iOS (menu/sheet) + performance 60fps no celular =====
+   O <select> nativo do Android abre aquele diálogo rosa do sistema;
+   aqui ele fica escondido (valor/formulário intactos) e quem aparece é
+   um botão pull-down iOS que abre uma sheet de baixo p/ cima, com
+   checkmark na opção atual e Cancelar separado, igual action sheet.
+   Performance (pesquisa UX/perf mobile): animar só transform/opacity
+   (compositor, sem layout/paint por frame); backdrop-filter blur é
+   por-pixel e derruba o fps no WebView — no celular o material vira
+   sólido; sombras grandes e transições de width/height/font-size/
+   box-shadow/filter saem do caminho quente. */
+*{-webkit-tap-highlight-color:transparent}
+button,label,summary{touch-action:manipulation}
+select.nativeHidden{display:none!important}
+.iosSelectBtn{display:inline-flex;align-items:center;gap:6px;justify-content:space-between;
+  font:inherit;font-size:15px;font-weight:500;color:var(--accent);background:var(--fill);
+  border:0;border-radius:12px;corner-shape:squircle;padding:9px 12px;min-height:44px;
+  max-width:100%;cursor:pointer;text-align:left}
+.iosSelectBtn .iosSelectVal{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.iosSelectBtn svg{flex:0 0 auto;opacity:.9}
+label>.iosSelectBtn{flex:1 1 140px;min-width:0}
+.presetPick .iosSelectBtn{width:100%}
+.grid .iosSelectBtn,.previewControls .iosSelectBtn{flex:1 1 150px}
+.iosSheetBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.42);z-index:90;
+  opacity:0;transition:opacity .32s var(--ease-out)}
+.iosSheetBackdrop.show{opacity:1}
+.iosSheet{position:fixed;left:0;right:0;bottom:0;z-index:91;padding:10px 10px calc(10px + env(safe-area-inset-bottom));
+  max-width:560px;margin:0 auto;transform:translateY(105%);will-change:transform;
+  transition:transform .48s var(--spring)}
+.iosSheet.show{transform:translateY(0)}
+.iosSheetCard{background:var(--card);border-radius:26px;corner-shape:squircle;overflow:hidden;
+  box-shadow:0 18px 50px rgba(0,0,0,.32)}
+.iosSheetGrab{padding:9px 0 3px;display:flex;justify-content:center;cursor:grab;touch-action:none}
+.iosSheetGrab span{width:38px;height:5px;border-radius:999px;background:var(--muted);opacity:.45}
+.iosSheetTitle{text-align:center;font-size:13px;font-weight:600;color:var(--muted);
+  padding:4px 18px 10px;border-bottom:1px solid var(--line)}
+.iosSheetList{max-height:min(52vh,420px);overflow-y:auto;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none}
+.iosSheetList::-webkit-scrollbar{display:none}
+.iosSheetOpt{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;
+  min-height:54px;padding:13px 20px;background:transparent;color:var(--fg);border:0;
+  border-bottom:1px solid var(--line);border-radius:0;font-size:17px;font-weight:400;
+  text-align:left;cursor:pointer;transition:background .15s,transform .2s var(--spring)}
+.iosSheetOpt:last-child{border-bottom:0}
+.iosSheetOpt:active{background:var(--fill);transform:scale(.99)}
+.iosSheetOpt .check{color:var(--accent);font-weight:700;font-size:18px;flex:0 0 auto;visibility:hidden}
+.iosSheetOpt.selected{font-weight:600}
+.iosSheetOpt.selected .check{visibility:visible}
+.iosSheetCancel{width:100%;margin-top:9px;min-height:56px;border-radius:26px;corner-shape:squircle;
+  background:var(--card);color:var(--accent);font-size:17px;font-weight:700;
+  box-shadow:0 18px 50px rgba(0,0,0,.25)}
+html[data-theme="beos"] .iosSheetCard,html[data-theme="beos"] .iosSheetCancel,
+html[data-theme="beos"] .iosSelectBtn{border-radius:2px}
+html[data-theme="ios-skeuo"] .iosSheetCard{background:linear-gradient(#fbfcfd,#dfe7ed)}
+@media (prefers-reduced-motion:reduce){.iosSheet,.iosSheetBackdrop{transition-duration:.01ms}}
+
+/* --- 60fps: só transform/opacity no caminho quente --- */
+/* Thumb do segmented: largura fixa por CSS, movimento só transform
+   (antes o JS media offsetWidth e animava width = layout por frame). */
+.tabs .thumb{width:calc((100% - 12px)/4);transition:transform .45s var(--spring);will-change:transform}
+/* Switch: thumb anda por transform, não por left. */
+input[type=checkbox]::after{transition:transform .38s var(--spring)}
+input[type=checkbox]:checked::after{left:2px;transform:translateX(20px)}
+input[type=checkbox]:active::after{width:27px;transform:scaleX(1.28);transform-origin:left center}
+input[type=checkbox]:checked:active::after{left:2px;transform:translateX(20px) scaleX(1.28);transform-origin:right center}
+/* Botões/campos: nada de animar filter/box-shadow. */
+button,a.big{transition:transform .35s var(--spring),background-color .2s,opacity .15s}
+@media (hover:none){button:hover,a.big:hover{filter:none}}
+input,select,textarea{transition:none}
+details.group{transition:none}
+/* Header compacta sem animar font-size/width/padding (layout). */
+header,header h1,header .brand-logo{transition:none}
+/* Progresso por scaleX (compositor), não width. */
+#bar{width:100%;transform:scaleX(0);transform-origin:left center;transition:transform .5s var(--ease-out)}
+@media (max-width:900px){
+  /* Blur de fundo é o maior ladrão de fps no WebView: material sólido. */
+  .tabs{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--fill);
+    box-shadow:0 2px 10px rgba(0,0,0,.12)}
+  .configDialog::backdrop{backdrop-filter:none}
+  .brand-logo{filter:none}
+  .previewDock{box-shadow:0 3px 14px rgba(0,0,0,.10)}
+  .preview{box-shadow:0 4px 16px rgba(0,0,0,.20)}
+  #previewSub{text-shadow:1px 1px 0 #000,-1px -1px 0 #000}
+  /* Cascata mais curta e rasa: sensação iOS sem custo. */
+  section.tab.active{animation-duration:.34s}
+  section.tab.active>*{animation-duration:.36s}
+  section.tab.active>*:nth-child(2){animation-delay:.025s}
+  section.tab.active>*:nth-child(3){animation-delay:.05s}
+  section.tab.active>*:nth-child(4){animation-delay:.075s}
+  section.tab.active>*:nth-child(5){animation-delay:.1s}
+  section.tab.active>*:nth-child(n+6){animation-delay:.12s}
+  @keyframes tab-in-right{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+  @keyframes tab-in-left{from{opacity:0;transform:translateX(-16px)}to{opacity:1;transform:none}}
+  /* Alvos de toque >=44px (HIG) nos controles principais. */
+  .tabs button{min-height:40px}
+  details.group>summary{min-height:52px}
+  button{min-height:44px}
+  input[type=range]{height:36px}
+}

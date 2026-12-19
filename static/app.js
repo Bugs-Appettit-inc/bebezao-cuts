@@ -15,11 +15,11 @@ let planTimer = null;
 const TAB_ORDER = ["audio", "media", "subs", "render"];
 let currentTab = "audio";
 function moveThumb() {
-  const btn = document.querySelector(".tabs button.active");
+  // Só transform (compositor): largura é fixa no CSS e o deslocamento
+  // é múltiplo dela — nada de medir offsetWidth (layout) a cada troca.
+  const i = Math.max(0, TAB_ORDER.indexOf(currentTab));
   const thumb = document.querySelector(".tabs .thumb");
-  if (!btn || !thumb) return;
-  thumb.style.width = btn.offsetWidth + "px";
-  thumb.style.transform = `translateX(${btn.offsetLeft}px)`;
+  if (thumb) thumb.style.transform = `translateX(calc(${i * 100}% + ${i * 2}px))`;
 }
 function showTab(name) {
   const fromLeft = TAB_ORDER.indexOf(name) < TAB_ORDER.indexOf(currentTab);
@@ -35,39 +35,38 @@ function showTab(name) {
   try { layoutPreview(); updatePreviewCaption(); } catch (e) { /* preview ainda carregando */ }
   if (name === "render") schedulePlan();
 }
-window.addEventListener("resize", moveThumb);
 requestAnimationFrame(moveThumb);
-window.addEventListener("load", moveThumb);
-document.fonts?.ready.then(moveThumb);
 
-// Seções expansíveis abrindo/fechando com altura animada (spring do iOS),
-// em vez do pulo seco do <details> nativo.
+// Seções expansíveis: abertura com fade+subida (transform/opacity,
+// compositor) em vez de animar height, que relayouta a página inteira
+// a cada frame e é o que fazia a interface parecer lerda no celular.
 document.querySelectorAll("details.group").forEach((d) => {
   const summary = d.querySelector("summary");
   if (!summary) return;
   summary.addEventListener("click", (e) => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (d.open || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     e.preventDefault();
-    const startH = d.offsetHeight;
-    if (!d.open) {
-      d.open = true;
-      const endH = d.offsetHeight;
-      d.animate(
-        [{ height: startH + "px", overflow: "hidden" }, { height: endH + "px", overflow: "hidden" }],
-        { duration: 420, easing: "cubic-bezier(.32,.72,0,1)" });
-    } else {
-      const anim = d.animate(
-        [{ height: startH + "px", overflow: "hidden" },
-         { height: summary.offsetHeight + "px", overflow: "hidden" }],
-        { duration: 360, easing: "cubic-bezier(.32,.72,0,1)" });
-      anim.onfinish = () => { d.open = false; };
-    }
+    d.open = true;
+    [...d.children].forEach((el, i) => {
+      if (el === summary) return;
+      el.animate(
+        [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }],
+        { duration: 320, delay: Math.min(i, 4) * 35, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" });
+    });
   });
 });
 
 // Header grande compacta ao rolar, igual título grande do iOS.
-addEventListener("scroll", () =>
-  document.body.classList.toggle("scrolled", scrollY > 90), { passive: true });
+let scrollQueued = false, wasScrolled = false;
+addEventListener("scroll", () => {
+  if (scrollQueued) return;
+  scrollQueued = true;
+  requestAnimationFrame(() => {
+    scrollQueued = false;
+    const on = scrollY > 90;
+    if (on !== wasScrolled) { wasScrolled = on; document.body.classList.toggle("scrolled", on); }
+  });
+}, { passive: true });
 document.querySelectorAll(".tabs button").forEach((b) => {
   b.addEventListener("click", () => { showTab(b.dataset.tab); history.replaceState(null, "", "#" + b.dataset.tab); });
 });
@@ -391,13 +390,26 @@ function setPreviewMedia(i) {
 }
 $("previewMediaSel").addEventListener("change", (e) => setPreviewMedia(+e.target.value || 0));
 
+// layoutPreview é chamado em rajada (slider, arrastar, digitar):
+// coalesce tudo num frame só — 1 layout por vsync, não 1 por evento.
+let layoutQueued = false;
+function layoutPreview() {
+  if (layoutQueued) return;
+  layoutQueued = true;
+  requestAnimationFrame(() => {
+    layoutQueued = false;
+    layoutPreviewNow();
+    try { syncIosSelects(); } catch (e) { /* picker ainda não montado */ }
+  });
+}
+
 function coverBox(natW, natH, W, H, zoom, stretchY, fx, fy) {
   const s = Math.max(W / natW, H / natH) * zoom;
   const dw = natW * s, dh = natH * s * stretchY;
   return { dw, dh, left: (W - dw) * fx, top: (H - dh) * fy };
 }
 
-function layoutPreview() {
+function layoutPreviewNow() {
   const pv = $("preview");
   if (!pv) return;
   const res = $("resolution").value;
@@ -528,7 +540,7 @@ $("frameReset").addEventListener("click", () => {
   Object.assign(frame, { fx: 0.5, fy: 0.5, zoom: 1, stretchY: 1, subY: 0.5, ovX: 0.5, ovY: 0.5 });
   layoutPreview();
 });
-window.addEventListener("resize", layoutPreview);
+window.addEventListener("resize", layoutPreview, { passive: true });
 
 function buildPayload() {
   return {
@@ -605,9 +617,10 @@ $("renderBtn").addEventListener("click", async () => {
   statusTimer = setInterval(async () => {
     const s = await fetch("/api/status").then((x) => x.json());
     const st = s.state;
-    $("bar").style.width = st.progress + "%";
+    $("bar").style.transform = `scaleX(${Math.min(100, st.progress || 0) / 100})`;
     $("pct").textContent = st.progress + "% — " + st.status;
-    $("logs").textContent = (st.logs || []).join("\n");
+    const logTxt = (st.logs || []).join("\n");
+    if ($("logs").textContent !== logTxt) $("logs").textContent = logTxt;
     if (st.status === "done") { clearInterval(statusTimer); $("download").classList.remove("hidden"); $("renderMsg").textContent = "Pronto! Baixe o vídeo abaixo."; $("previewFinal").hidden = false; schedulePlan(); }
     if (st.status === "error") { clearInterval(statusTimer); $("renderMsg").textContent = "Erro: " + (st.error || "verifique os logs"); }
   }, 2000);
@@ -725,7 +738,7 @@ function drawBeatCanvas() {
   });
 }
 
-function updateCapabilities() {
+function updateCapabilitiesNow() {
   const el = $("capList");
   if (!el) return;
   const on = (id) => $(id).checked;
@@ -746,14 +759,21 @@ function updateCapabilities() {
   if ($("frameMode").value === "manual") feats.push("Enquadramento manual do preview");
   feats.push(`Legenda ${$("fontName").value || "fonte padrão"} ${$("fontSize").value}px · ${$("position").selectedOptions[0]?.textContent || ""}`);
   if ($("ovTitle").value) feats.push(`Card “${$("ovTitle").value}”`);
-  el.innerHTML =
+  const capHtml =
     feats.map((f) => `<li>${f}</li>`).join("") +
     `<li><span class="capFree">Sem renderizar:</span> fonte, texto, cor, posição da legenda (preview na hora)</li>` +
     `<li><span class="capCompose">Composição rápida:</span> legenda/card/áudio sobre o fundo em cache</li>` +
     `<li><span class="capFull">Fundo novo:</span> mídia, corte, efeito, resolução, trecho</li>`;
+  if (el._capHtml !== capHtml) { el._capHtml = capHtml; el.innerHTML = capHtml; }
   updatePreviewCaption();
 }
 
+let capQueued = false;
+function updateCapabilities() {
+  if (capQueued) return;
+  capQueued = true;
+  requestAnimationFrame(() => { capQueued = false; updateCapabilitiesNow(); });
+}
 function schedulePlan() {
   clearTimeout(planTimer);
   planTimer = setTimeout(refreshPlan, 500);
@@ -884,3 +904,124 @@ if (new URLSearchParams(location.search).get("config") === "1") $("configDialog"
 // e rola junto com a página em vez de ficar na frente do conteúdo.
 if (matchMedia("(max-width: 900px)").matches)
   document.querySelector(".capGroup")?.removeAttribute("open");
+
+
+// ===== Select estilo iOS: botão pull-down + sheet de baixo =====
+// Substitui o diálogo nativo do Android (aquele rosa) em TODOS os
+// selects. O <select> continua no DOM escondido: valor, eventos e
+// payload não mudam. Sheet com grabber (arrasta p/ fechar), checkmark
+// na opção atual, Cancelar separado e alvos >=54px — padrão iOS.
+const iosSelectBtns = new Map();
+let iosSheetSel = null;
+function iosSelectTitle(sel) {
+  const label = sel.closest("label");
+  if (label) {
+    const clone = label.cloneNode(true);
+    clone.querySelectorAll("select,button,input,span").forEach((n) => n.remove());
+    const t = clone.textContent.trim().replace(/\s+/g, " ");
+    if (t) return t;
+  }
+  return sel.getAttribute("aria-label") || "Escolher";
+}
+function syncIosSelects() {
+  iosSelectBtns.forEach((btn, sel) => {
+    const opt = sel.selectedOptions[0];
+    const txt = opt ? opt.textContent.trim() : "—";
+    const val = btn.querySelector(".iosSelectVal");
+    if (val.textContent !== txt) val.textContent = txt;
+    btn.setAttribute("aria-label", `${iosSelectTitle(sel)}: ${txt}`);
+  });
+}
+function closeIosSheet() {
+  const sheet = $("iosSheet"), back = $("iosSheetBackdrop");
+  if (sheet.hidden) return;
+  sheet.classList.remove("show");
+  back.classList.remove("show");
+  sheet.style.transform = "";
+  setTimeout(() => { sheet.hidden = true; back.hidden = true; }, 340);
+  iosSheetSel = null;
+}
+function openIosSheet(sel) {
+  iosSheetSel = sel;
+  const sheet = $("iosSheet"), back = $("iosSheetBackdrop"), list = $("iosSheetList");
+  $("iosSheetTitle").textContent = iosSelectTitle(sel);
+  list.innerHTML = "";
+  [...sel.options].forEach((opt) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "iosSheetOpt" + (opt.selected ? " selected" : "");
+    b.setAttribute("role", "option");
+    b.setAttribute("aria-selected", opt.selected ? "true" : "false");
+    const span = document.createElement("span");
+    span.textContent = opt.textContent.trim();
+    const check = document.createElement("span");
+    check.className = "check"; check.textContent = "✓";
+    b.append(span, check);
+    b.addEventListener("click", () => {
+      if (sel.value !== opt.value) {
+        sel.value = opt.value;
+        sel.dispatchEvent(new Event("input", { bubbles: true }));
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      syncIosSelects();
+      closeIosSheet();
+    });
+    list.appendChild(b);
+  });
+  sheet.hidden = false; back.hidden = false;
+  sheet.style.transform = "";
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    sheet.classList.add("show"); back.classList.add("show");
+    list.querySelector(".iosSheetOpt.selected")?.scrollIntoView({ block: "center" });
+  }));
+}
+function initIosSelects() {
+  document.querySelectorAll("select").forEach((sel) => {
+    if (iosSelectBtns.has(sel)) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "iosSelectBtn";
+    btn.setAttribute("aria-haspopup", "listbox");
+    btn.innerHTML = '<span class="iosSelectVal"></span>' +
+      '<svg width="11" height="16" viewBox="0 0 11 16" fill="none" aria-hidden="true">' +
+      '<path d="M2 5.5 5.5 2 9 5.5M2 10.5 5.5 14 9 10.5" stroke="currentColor" ' +
+      'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    sel.classList.add("nativeHidden");
+    sel.setAttribute("aria-hidden", "true");
+    sel.tabIndex = -1;
+    sel.after(btn);
+    iosSelectBtns.set(sel, btn);
+    btn.addEventListener("click", (e) => { e.preventDefault(); openIosSheet(sel); });
+    // Opções chegam async (presets, fontes, mídias): ressincroniza.
+    new MutationObserver(syncIosSelects).observe(sel, { childList: true });
+  });
+  syncIosSelects();
+}
+initIosSelects();
+$("iosSheetBackdrop").addEventListener("click", closeIosSheet);
+$("iosSheetCancel").addEventListener("click", closeIosSheet);
+addEventListener("keydown", (e) => { if (e.key === "Escape") closeIosSheet(); });
+// Arrastar o grabber p/ baixo fecha a sheet (gesto iOS), só transform.
+(function () {
+  const sheet = $("iosSheet"), grab = $("iosSheetGrab");
+  let startY = null, dy = 0;
+  grab.addEventListener("pointerdown", (e) => {
+    startY = e.clientY; dy = 0;
+    sheet.style.transition = "none";
+    grab.setPointerCapture(e.pointerId);
+  });
+  grab.addEventListener("pointermove", (e) => {
+    if (startY == null) return;
+    dy = Math.max(0, e.clientY - startY);
+    sheet.style.transform = `translateY(${dy}px)`;
+  });
+  const end = () => {
+    if (startY == null) return;
+    sheet.style.transition = "";
+    sheet.style.transform = "";
+    if (dy > 70) closeIosSheet();
+    startY = null; dy = 0;
+  };
+  grab.addEventListener("pointerup", end);
+  grab.addEventListener("pointercancel", end);
+})();

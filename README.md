@@ -381,3 +381,19 @@ verdade: brilho, textura e botões-objeto), **macOS Aqua**, **BeOS**
 foram estudadas nos guias de interface preservados pelo
 [Aresluna](https://aresluna.org/ui-style-guides/); o visual aqui é
 recriação própria em CSS, sem copiar PDFs, assets ou código de lá.
+
+## Selects estilo iOS e performance no celular
+
+Nenhum select abre mais o diálogo nativo do Android: todos viraram
+botão pull-down estilo iOS (valor + chevrons) que abre uma sheet de
+baixo p/ cima, com grabber (arrastar p/ baixo fecha), checkmark na
+opção atual, Cancelar separado e alvos de toque grandes. Por baixo,
+o `<select>` continua no DOM escondido — valor e eventos não mudam.
+
+Performance (meta 60fps no celular): animações só com
+`transform`/`opacity` (compositor, sem layout/paint por frame) —
+thumb das abas, switch, sheet e barra de progresso incluídos;
+`backdrop-filter` desligado no mobile (material sólido, o blur era o
+maior custo no WebView); preview e lista de capacidades coalescidos
+por `requestAnimationFrame`; scroll com throttle por frame; no
+Android, WebView com aceleração de hardware e pré-raster.
